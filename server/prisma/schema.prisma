@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Domain {
+  TECH
+  CORE
+  HR
+}
+
+enum SessionStatus {
+  CREATED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+model User {
+  id              String             @id @default(cuid())
+  name            String
+  email           String             @unique
+  passwordHash    String
+  branch          String             @default("Computer Science & Engineering")
+  credits         Int                @default(1)
+  resumeText      String?            @db.Text
+  resumeFileName  String?
+  resumeUpdatedAt DateTime?
+  createdAt       DateTime           @default(now())
+  sessions        InterviewSession[]
+  payments        PaymentOrder[]
+
+  @@index([email])
+}
+
+model PaymentOrder {
+  id        String        @id @default(cuid())
+  userId    String
+  orderId   String        @unique
+  paymentId String?
+  packageId String
+  credits   Int
+  amountInr Int
+  status    PaymentStatus @default(PENDING)
+  isTest    Boolean       @default(false)
+  createdAt DateTime      @default(now())
+  paidAt    DateTime?
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([orderId])
+}
+
+model Track {
+  id                String             @id @default(cuid())
+  title             String             @unique
+  domain            Domain
+  difficulty        String
+  systemContextJson Json
+  createdAt         DateTime           @default(now())
+  sessions          InterviewSession[]
+
+  @@index([domain])
+}
+
+model InterviewSession {
+  id           String          @id @default(cuid())
+  userId       String
+  trackId      String
+  status       SessionStatus   @default(CREATED)
+  overallScore Float?
+  reportJson   Json?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track        Track           @relation(fields: [trackId], references: [id], onDelete: Restrict)
+  turns        InterviewTurn[]
+
+  @@index([userId, createdAt])
+  @@index([trackId])
+}
+
+model InterviewTurn {
+  id                    String           @id @default(cuid())
+  sessionId             String
+  speaker               String
+  transcript            String           @db.Text
+  wpm                   Float?
+  fillerCount           Int?
+  whiteboardImageBase64 String?          @db.Text
+  createdAt             DateTime         @default(now())
+  session               InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+}
